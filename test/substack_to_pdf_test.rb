@@ -162,6 +162,14 @@ class FeedEntryBuilderTest < Minitest::Test
     assert_includes output, "Open original post"
     refute_includes output, "Body text"
   end
+
+  def test_embeds_post_metadata_for_filename_lookup
+    output = builder.build(note)
+
+    assert_includes output, '<meta name="substack-post-slug" content="c-10">'
+    assert_includes output, '<meta name="substack-post-date" content="2026-01-01">'
+    assert_includes output, '<meta name="substack-post-url" content="https://substack.com/@kaisoku/note/c-10">'
+  end
 end
 
 class ArticleBuilderTest < Minitest::Test
@@ -876,6 +884,45 @@ class HtmlArchiveTest < Minitest::Test
       assert_equal "2026-01-01-first.html", names.first
     end
   end
+
+  def test_matches_and_orders_title_based_files_using_embedded_metadata
+    Dir.mktmpdir do |dir|
+      posts = [
+        SubstackPdf::Domain::Post.new(
+          id: 1, title: "Second", subtitle: "", slug: "second-post",
+          canonical_url: "https://example.substack.com/p/second-post",
+          published_at: Time.utc(2026, 1, 2)
+        ),
+        SubstackPdf::Domain::Post.new(
+          id: 2, title: "First", subtitle: "", slug: "first-post",
+          canonical_url: "https://example.substack.com/p/first-post",
+          published_at: Time.utc(2026, 1, 1)
+        )
+      ]
+      posts.each do |post|
+        File.write(
+          File.join(dir, "#{post.title}.html"),
+          "<head>#{SubstackPdf::Infrastructure::HtmlMetadata.tags(post)}</head>"
+        )
+      end
+
+      archive = SubstackPdf::Infrastructure::HtmlArchive.new(dir)
+
+      assert_equal(
+        %w[First.html Second.html],
+        archive.ordered.map { |path| File.basename(path) }
+      )
+      assert_equal(
+        ["First.html"],
+        archive.matching(only: ["first-post"]).map { |path| File.basename(path) }
+      )
+      assert_equal(
+        ["Second.html"],
+        archive.matching(only: ["https://example.substack.com/p/second-post"])
+          .map { |path| File.basename(path) }
+      )
+    end
+  end
 end
 
 class PostLibraryTest < Minitest::Test
@@ -890,7 +937,7 @@ class PostLibraryTest < Minitest::Test
     )
   end
 
-  def test_filenames_use_date_and_slug
+  def test_filenames_use_post_title
     Dir.mktmpdir do |dir|
       library = SubstackPdf::Infrastructure::PostLibrary.new(
         output_dir: dir,
@@ -898,8 +945,87 @@ class PostLibraryTest < Minitest::Test
       )
       post = build_post
 
-      assert_equal "2026-05-06-My-Post", library.filename_for(post)
-      assert library.html_path(post).end_with?("2026-05-06-My-Post.html")
+      assert_equal "Title", library.filename_for(post)
+      assert library.html_path(post).end_with?("Title.html")
+    end
+  end
+
+  def test_limits_filenames_to_eleven_words
+    Dir.mktmpdir do |dir|
+      library = SubstackPdf::Infrastructure::PostLibrary.new(
+        output_dir: dir,
+        author_slug: "example"
+      )
+      post = SubstackPdf::Domain::Post.new(
+        id: 10,
+        title: "Na claridade, pouco se percebe o lado positivo da luz. É algo que, quando muito presente, pode incomodar",
+        subtitle: "",
+        slug: "c-10",
+        canonical_url: "https://substack.com/@kaisoku/note/c-10",
+        published_at: Time.utc(2026, 5, 7)
+      )
+
+      assert_equal(
+        "Na-claridade,-pouco-se-percebe-o-lado-positivo-da-luz.-É",
+        library.filename_for(post)
+      )
+    end
+  end
+
+  def test_sanitizes_titles_for_filenames
+    Dir.mktmpdir do |dir|
+      library = SubstackPdf::Infrastructure::PostLibrary.new(
+        output_dir: dir,
+        author_slug: "example"
+      )
+      post = SubstackPdf::Domain::Post.new(
+        id: 8,
+        title: "  What / is: this?  ",
+        subtitle: "",
+        slug: "what-is-this",
+        canonical_url: "https://example.substack.com/p/what-is-this",
+        published_at: Time.utc(2026, 5, 7)
+      )
+
+      assert_equal "What-is-this", library.filename_for(post)
+    end
+  end
+
+  def test_duplicate_titles_get_a_stable_suffix
+    Dir.mktmpdir do |dir|
+      library = SubstackPdf::Infrastructure::PostLibrary.new(
+        output_dir: dir,
+        author_slug: "example"
+      )
+      first = build_post
+      second = SubstackPdf::Domain::Post.new(
+        id: 9,
+        title: "Title",
+        subtitle: "",
+        slug: "another-post",
+        canonical_url: "https://example.substack.com/p/another-post",
+        published_at: Time.utc(2026, 5, 8)
+      )
+      first_html = library.html_path(first)
+      File.write(first_html, SubstackPdf::Infrastructure::HtmlMetadata.tags(first))
+
+      assert_equal "Title-9", library.filename_for(second)
+      assert_equal "Title", library.filename_for(first)
+    end
+  end
+
+  def test_legacy_date_slug_files_are_still_detected
+    Dir.mktmpdir do |dir|
+      library = SubstackPdf::Infrastructure::PostLibrary.new(
+        output_dir: dir,
+        author_slug: "example"
+      )
+      post = build_post
+      legacy_html = File.join(library.html_dir, "2026-05-06-My-Post.html")
+      File.write(legacy_html, "<html></html>")
+
+      assert library.saved?(post)
+      refute library.exported?(post)
     end
   end
 

@@ -242,6 +242,7 @@ module SubstackPdf
           <html lang="pt-BR">
           <head>
             <meta charset="utf-8">
+            #{HtmlMetadata.tags(post)}
             <title>#{CGI.escapeHTML(title)}</title>
             <style>
           #{ArticleStylesheet::CSS.lines.map { |line| "    #{line}" }.join}

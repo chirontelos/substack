@@ -382,7 +382,7 @@ mv output/combined.html output/onlylsc/combined.html 2>/dev/null || true
 
 If you previously used a flat directory such as `output-kauana`, move it the same way into `output/kauanacoimbra/` or keep using `--root output-kauana`. Otherwise, the program will simply treat the posts as new and download them again.
 
-Post files are named `YYYY-MM-DD-slug.html` and `YYYY-MM-DD-slug.pdf`. Posts without a valid publication date fall back to `post-<id>-<slug>`.
+Post files are named after the post or note title, for example `A-vida-é-um-sonho.html` and `A-vida-é-um-sonho.pdf`. Spaces are replaced with hyphens, characters that are not safe in filenames are replaced, titles are limited to 11 words, and duplicate titles get a post-id suffix such as `Title-123.html`. Older `YYYY-MM-DD-slug.html` files are still recognized as already saved.
 
 ## Testing
 
