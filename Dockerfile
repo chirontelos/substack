@@ -28,6 +28,9 @@ RUN apt-get update \
         xvfb \
     && rm -rf /var/lib/apt/lists/*
 
+ENV APP_UID=${UID} \
+    APP_GID=${GID}
+
 RUN groupadd --gid "${GID}" app \
     && useradd --uid "${UID}" --gid "${GID}" --create-home --shell /bin/bash app
 
@@ -38,12 +41,12 @@ RUN gem install bundler --version 4.0.8 --no-document \
     && bundle install
 
 COPY . .
-RUN chown -R app:app /app
+RUN mkdir -p /app/output /tmp/substack-home \
+    && chown -R app:app /app /tmp/substack-home \
+    && chmod 1777 /tmp/substack-home
 
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh
-
-USER app
 
 ENTRYPOINT ["tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
 CMD ["--help"]

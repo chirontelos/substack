@@ -8,6 +8,9 @@ services:
     image: substack-to-pdf
     shm_size: "1gb"
     working_dir: /app
+    environment:
+      PUID: ${PUID:-}
+      PGID: ${PGID:-}
     volumes:
       - ./output:/app/output
     # Optional configuration file; uncomment if you create substack_to_pdf.yml.

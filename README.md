@@ -111,7 +111,19 @@ docker compose run --rm substack bundle exec ruby test/substack_to_pdf_test.rb
 
 Running the image with no arguments prints `--help`. Flags such as `--list` or `--publication` are shorthand for `bundle exec ruby substack_to_pdf.rb ...`; explicit commands such as `bundle`, `ruby`, or `bash` are passed through unchanged.
 
-The image runs as UID/GID `1000` by default so files written to the mounted `output/` folder are owned by the host user. If your user ID differs, rebuild with matching arguments:
+On startup the container checks the owner of the mounted `/app/output` folder and runs the scraper as that UID/GID, so files written there belong to the host user. If the folder is root-owned (for example, when Docker auto-creates a missing bind-mount directory), the entrypoint fixes its ownership before dropping privileges. You can override the runtime user explicitly with `PUID` and `PGID`:
+
+```bash
+docker run --rm \
+  -e PUID="$(id -u)" -e PGID="$(id -g)" \
+  -v "$PWD/output:/app/output" \
+  substack-to-pdf --check-new
+
+# With Docker Compose:
+PUID="$(id -u)" PGID="$(id -g)" docker compose run --rm substack --check-new
+```
+
+The image's fallback UID/GID is `1000`, and can also be changed at build time:
 
 ```bash
 docker build --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" -t substack-to-pdf .
