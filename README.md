@@ -64,6 +64,61 @@ bundle exec ruby substack_to_pdf.rb --config substack_to_pdf.yml
 
 By default everything is written under the `output/` directory next to the script, grouped by author. For example, `codingchallenges.substack.com` goes to `output/codingchallenges/`, while `https://substack.com/@nntaleb` goes to `output/nntaleb/` and `https://substack.com/@3blue1brown` goes to `output/3blue1brown/`.
 
+## Docker
+
+The image includes Ruby, Chromium, Xvfb, and the Liberation/DejaVu fonts. Chromium runs under Xvfb automatically, so no graphical session is needed on the host.
+
+Build the image and run commands with the local `output/` directory mounted:
+
+```bash
+mkdir -p output
+docker build -t substack-to-pdf .
+
+# Show the posts available in the archive
+docker run --rm -v "$PWD/output:/app/output" substack-to-pdf \
+  --publication https://codingchallenges.substack.com --list
+
+# Download a profile's posts, notes, and restacks
+docker run --rm -v "$PWD/output:/app/output" substack-to-pdf \
+  --publication https://substack.com/@nntaleb
+
+# Check every profile or publication already downloaded under ./output
+docker run --rm -v "$PWD/output:/app/output" substack-to-pdf --check-new
+```
+
+To use a configuration file, mount it into the container:
+
+```bash
+docker run --rm \
+  -v "$PWD/output:/app/output" \
+  -v "$PWD/substack_to_pdf.yml:/app/substack_to_pdf.yml:ro" \
+  substack-to-pdf --config substack_to_pdf.yml
+```
+
+Docker Compose is also configured:
+
+```bash
+docker compose build
+
+# Run the scraper with any CLI flags
+docker compose run --rm substack --publication https://codingchallenges.substack.com --list
+docker compose run --rm substack --check-new
+
+# Debug or run tests inside the image
+docker compose run --rm -it substack bash
+docker compose run --rm substack bundle exec ruby test/substack_to_pdf_test.rb
+```
+
+Running the image with no arguments prints `--help`. Flags such as `--list` or `--publication` are shorthand for `bundle exec ruby substack_to_pdf.rb ...`; explicit commands such as `bundle`, `ruby`, or `bash` are passed through unchanged.
+
+The image runs as UID/GID `1000` by default so files written to the mounted `output/` folder are owned by the host user. If your user ID differs, rebuild with matching arguments:
+
+```bash
+docker build --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" -t substack-to-pdf .
+# or, with Docker Compose:
+UID="$(id -u)" GID="$(id -g)" docker compose build
+```
+
 ## Posts, notes and restacks
 
 For Substack-hosted authors, the tool combines the publication archive with the author's profile activity feed. This means profiles such as `https://substack.com/@nntaleb` and `https://substack.com/@3blue1brown` still work, even when an account has no normal publication posts: their notes are downloaded as individual HTML/PDF files.

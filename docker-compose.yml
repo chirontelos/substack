@@ -1,0 +1,15 @@
+services:
+  substack:
+    build:
+      context: .
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: substack-to-pdf
+    shm_size: "1gb"
+    working_dir: /app
+    volumes:
+      - ./output:/app/output
+    # Optional configuration file; uncomment if you create substack_to_pdf.yml.
+    # - ./substack_to_pdf.yml:/app/substack_to_pdf.yml:ro
+    command: ["--help"]

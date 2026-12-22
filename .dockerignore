@@ -1,0 +1,11 @@
+.git
+.gitignore
+.ruby-lsp
+output/
+output-*/
+*.log
+notes.md
+complete-test.md
+.env
+.env.*
+!.env.example
